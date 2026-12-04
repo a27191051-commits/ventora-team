@@ -115,6 +115,11 @@ td,th{text-align:left;padding:9px 5px;border-bottom:1px solid #34445c}
 <script>
 const URL="https://xaxdqetgefejgkmzgauz.supabase.co";
 const KEY="sb_publishable_fXQxJDmaatPBxPxd_8iM5w_GplDH7gY";
+if (!window.supabase) {
+  alert("Помилка: бібліотека Supabase не завантажилась");
+} else {
+  alert("Supabase завантажився успішно");
+}
 const db=window.supabase.createClient(URL,KEY);
 let user=null,profile=null,entries=[],profiles=[];
 
