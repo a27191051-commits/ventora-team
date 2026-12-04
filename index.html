@@ -1,744 +1,344 @@
+/* ==========================================
+   РЕДАГУВАННЯ ТА ВИДАЛЕННЯ ВСІХ ЗАПИСІВ
+   Працівник — свої записи.
+   Керівник — записи всіх працівників.
+========================================== */
 
-<!DOCTYPE html>
-<html lang="uk">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VENTORA TEAM</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<style>
-*{box-sizing:border-box}
-body{margin:0;background:#091321;color:#edf3ff;font-family:Arial,sans-serif}
-header{padding:20px;background:#111f34;border-bottom:1px solid #29415f}
-h1{margin:0;color:#55aaff;letter-spacing:3px}
-.sub{color:#91a9c8;font-size:11px;letter-spacing:3px;margin-top:5px}
-main{max-width:950px;margin:auto;padding:14px}
-.card{background:#142238;border:1px solid #29415f;border-radius:14px;padding:16px;margin-bottom:14px}
-h2{font-size:18px;margin:0 0 14px}
-input,select,button,textarea{width:100%;padding:12px;border-radius:9px;border:1px solid #344d6d;background:#0c1729;color:white;font-size:15px;margin:5px 0}
-textarea{min-height:75px;resize:vertical}
-button{background:#1675d1;border:0;font-weight:bold;cursor:pointer}
-button.gray{background:#34445c}
-button.red{background:#a83242}
-button.green{background:#16845c}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.small{color:#9bb0ca;font-size:12px}
-.value{font-size:24px;color:#65b5ff;font-weight:bold;overflow-wrap:anywhere}
-.entry{border-top:1px solid #34445c;padding:12px 0;overflow-wrap:anywhere}
-.entry strong{color:#72baff}
-.hidden{display:none!important}
-.message{padding:8px 0;color:#91caff;font-size:13px}
-.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:14px}
-.nav button{font-size:12px;padding:11px 4px;background:#1c304b}
-.nav button.active{background:#1675d1}
-.stat{background:#0d192b;border-radius:10px;padding:12px}
-.badge{display:inline-block;padding:4px 8px;border-radius:6px;background:#203d5d;color:#9acbff;font-size:11px}
-label{display:block;color:#9bb0ca;font-size:12px;margin-top:7px}
-@media(max-width:500px){.grid{grid-template-columns:1fr}.nav{grid-template-columns:repeat(3,1fr)}.value{font-size:21px}}
-@media print{
-body{background:white;color:black}
-header,.nav,#auth,#logout,.no-print,button{display:none!important}
-.card{background:white;color:black;border:1px solid #ccc;break-inside:avoid}
-.small{color:#555}.value{color:black}.entry{border-color:#ccc}
-}
-</style>
-</head>
-<body>
-<header>
-<h1>VENTORA</h1>
-<div class="sub">EKIPA MONTAŻOWA · TEAM</div>
-</header>
-<main>
-
-<section id="auth" class="card">
-<h2>Вхід у VENTORA TEAM</h2>
-<input id="email" type="email" placeholder="Електронна пошта">
-<input id="password" type="password" placeholder="Пароль">
-<div id="namebox" class="hidden"><input id="fullname" placeholder="Ваше ім'я"></div>
-<button id="login">Увійти</button>
-<button id="register" class="gray">Створити акаунт</button>
-<button id="forgot" class="gray">Забули пароль?</button>
-<p id="authmsg" class="message"></p>
-</section>
-
-<section id="recovery" class="card hidden">
-<h2>Відновлення пароля</h2>
-<input id="newpassword" type="password" placeholder="Новий пароль">
-<input id="repeatpassword" type="password" placeholder="Повторіть пароль">
-<button id="savepassword">Зберегти пароль</button>
-<p id="recoverymsg" class="message"></p>
-</section>
-
-<section id="app" class="hidden">
-
-<div class="card">
-<div class="small">ВИ УВІЙШЛИ ЯК</div>
-<h2 id="workername">Працівник</h2>
-<span class="badge" id="rolelabel">Працівник</span>
-
-<label>Мій спосіб оплати</label>
-<select id="paymode">
-<option value="area">За м²</option>
-<option value="hour">За години</option>
-</select>
-
-<div class="grid">
-<div>
-<label>Моя ставка, zł/м²</label>
-<input id="myrate" type="number" min="0" step="0.01">
-</div>
-<div>
-<label>Моя ставка, zł/год.</label>
-<input id="myhourrate" type="number" min="0" step="0.01">
-</div>
-</div>
-<button id="saveRate">Зберегти налаштування оплати</button>
-<button id="logout" class="gray">Вийти з акаунта</button>
-<p class="small">Зміна способу оплати впливає лише на нові записи. Старі записи зберігають свій попередній розрахунок.</p>
-</div>
-
-<div class="nav no-print">
-<button class="active" data-page="home">Головна</button>
-<button data-page="work">Додати роботу</button>
-<button data-page="insulation">Ізоляція труб</button>
-<button data-page="hours">Облік годин</button>
-<button data-page="objects">Об'єкти</button>
-<button data-page="finance">Фінанси</button>
-<button data-page="history">Історія</button>
-<button data-page="stats">Статистика</button>
-<button data-page="reports">PDF-звіти</button>
-</div>
-
-<section id="page-home" class="page">
-<div class="card">
-<h2>Моя статистика</h2>
-<div class="grid">
-<div class="stat"><div class="small">Мій заробіток</div><div class="value" id="myearned">0 zł</div></div>
-<div class="stat"><div class="small">Залишок до виплати</div><div class="value" id="mybalance">0 zł</div></div>
-<div class="stat"><div class="small">Мої аванси</div><div class="value" id="myadvances">0 zł</div></div>
-<div class="stat"><div class="small">Вже виплачено</div><div class="value" id="mypayments">0 zł</div></div>
-<div class="stat"><div class="small">Мої години</div><div class="value" id="myhours">0 год.</div></div>
-<div class="stat"><div class="small">Моя площа</div><div class="value" id="myarea">0 м²</div></div>
-</div>
-</div>
-<div class="card">
-<h2>Команда</h2>
-<div class="grid">
-<div class="stat"><div class="small">Загальний заробіток</div><div class="value" id="totalearn">0 zł</div></div>
-<div class="stat"><div class="small">Загальна площа</div><div class="value" id="totalarea">0 м²</div></div>
-<div class="stat"><div class="small">Відпрацьовано годин</div><div class="value" id="totalhours">0 год.</div></div>
-</div>
-</div>
-<div class="card"><h2>Останні роботи</h2><div id="recent">Завантаження...</div></div>
-</section>
-
-<section id="page-work" class="page hidden">
-<div class="card">
-<h2>Додати виконану роботу</h2>
-<p class="small">Записуйте виконані роботи незалежно від способу оплати. Для погодинних працівників ці записи потрібні для обліку, але не додають зарплату.</p>
-<label>Тип роботи</label>
-<select id="kind">
-<option value="round">Круглий повітропровід</option>
-<option value="rect">Прямокутний повітропровід</option>
-<option value="custom">Інша робота</option>
-</select>
-<div id="roundbox">
-<label>Діаметр, мм</label>
-<input id="diameter" type="number" placeholder="315">
-</div>
-<div id="rectbox" class="hidden">
-<div class="grid">
-<div><label>Сторона A, мм</label><input id="sideA" type="number" placeholder="400"></div>
-<div><label>Сторона B, мм</label><input id="sideB" type="number" placeholder="200"></div>
-</div>
-</div>
-<div id="custombox" class="hidden">
-<label>Назва роботи</label>
-<input id="customname" placeholder="Монтаж, утеплення, підвіси">
-<label>Одиниця виміру</label>
-<select id="unitlabel">
-<option value="шт.">шт.</option><option value="м">м</option><option value="м²">м²</option><option value="компл.">компл.</option><option value="інше">Інше</option>
-</select>
-<input id="customunit" placeholder="Власна одиниця виміру">
-</div>
-<div class="grid" id="dimensionrow">
-<div><label>Довжина, м</label><input id="length" type="number" step="0.01" placeholder="Довжина"></div>
-<div><label>Кількість</label><input id="quantity" type="number" min="1" value="1"></div>
-</div>
-<div id="customquantitybox" class="hidden">
-<label>Кількість</label><input id="customquantity" type="number" min="0.01" step="0.01" value="1">
-<label>Ціна за одиницю, zł (для довідки)</label><input id="customprice" type="number" min="0" step="0.01" placeholder="Наприклад: 30">
-</div>
-<div id="standardratebox">
-<label>Ставка для цієї роботи, zł/м²</label>
-<input id="jobrate" type="number" min="0" step="0.01">
-</div>
-<label>Об'єкт</label>
-<select id="workobject"><option value="">Без об'єкта</option></select>
-<label>Дата роботи</label>
-<input id="workdate" type="date">
-<label>Опис / примітка</label>
-<textarea id="description" placeholder="Додаткова інформація"></textarea>
-<div class="stat">
-<div class="small">Площа роботи</div><div class="value" id="area">0.00 м²</div>
-<div class="small">Розрахунковий заробіток за цю роботу</div><div class="value" id="earn">0.00 zł</div>
-<div class="small" id="workpayhint"></div>
-</div>
-<button id="calculate">Порахувати</button>
-<button id="add">Додати роботу</button>
-<p id="workmsg" class="message"></p>
-</div>
-</section>
-
-<!-- НОВА ВКЛАДКА: ІЗОЛЯЦІЯ ТРУБ -->
-<section id="page-insulation" class="page hidden">
-<div class="card">
-<h2>Калькулятор ізоляції труб</h2>
-<p class="small">Розрахунок ширини мінеральної вати для обгортання труби стик у стик, без нахлесту.</p>
-
-<label>Діаметр труби, мм</label>
-<input id="insDiameter" type="number" min="1" step="1" placeholder="Наприклад: 200">
-
-<label>Товщина мінеральної вати</label>
-<select id="insThickness">
-<option value="20">20 мм</option>
-<option value="30">30 мм</option>
-<option value="40">40 мм</option>
-<option value="50" selected>50 мм</option>
-<option value="60">60 мм</option>
-<option value="80">80 мм</option>
-<option value="100">100 мм</option>
-</select>
-
-<label>Довжина труби, м</label>
-<input id="insLength" type="number" min="0" step="0.01" placeholder="Наприклад: 3">
-
-<label>Кількість труб</label>
-<input id="insQuantity" type="number" min="1" step="1" value="1">
-
-<div class="stat">
-<div class="small">Ширина відрізу вати</div>
-<div class="value" id="insWidth">0 мм</div>
-
-<div class="small">Загальна довжина відрізів</div>
-<div class="value" id="insTotalLength">0 м</div>
-
-<div class="small">Загальна площа вати</div>
-<div class="value" id="insArea">0 м²</div>
-</div>
-
-<button id="insCalculate">Порахувати</button>
-<button id="insClear" class="gray">Очистити</button>
-<p id="insMessage" class="message"></p>
-</div>
-</section>
-
-<section id="page-hours" class="page hidden">
-<div class="card">
-<h2>Облік годин після роботи</h2>
-<p class="small">Після завершення робочого дня введіть загальну кількість відпрацьованих годин. За одну дату можна зберегти один запис і за потреби відредагувати його.</p>
-<label>Дата</label>
-<input id="hoursdate" type="date">
-<label>Відпрацьовано годин</label>
-<input id="hoursamount" type="number" min="0.01" step="0.01" placeholder="Наприклад: 8">
-<label>Примітка</label>
-<input id="hoursnote" placeholder="Наприклад: робота на об'єкті">
-<div class="stat">
-<div class="small">Ваша погодинна ставка</div>
-<div class="value" id="hoursrateview">0.00 zł/год.</div>
-<div class="small">Оплата за цей день</div>
-<div class="value" id="hoursearnview">0.00 zł</div>
-</div>
-<button id="savehours">Зберегти години</button>
-<p id="hoursmsg" class="message"></p>
-</div>
-<div class="card">
-<h2>Мої записи годин</h2>
-<div id="hourslist">Завантаження...</div>
-</div>
-</section>
-
-<section id="page-objects" class="page hidden">
-<div class="card"><h2>Об'єкти</h2><div id="objectlist">Завантаження...</div></div>
-<div class="card manager-only hidden">
-<h2>Створити об'єкт</h2>
-<input id="objectname" placeholder="Назва об'єкта">
-<input id="objectaddress" placeholder="Адреса">
-<textarea id="objectdescription" placeholder="Опис"></textarea>
-<button id="addobject">Створити об'єкт</button>
-<p id="objectmsg" class="message"></p>
-</div>
-</section>
-
-<section id="page-finance" class="page hidden">
-<div class="card">
-<h2>Мій фінансовий баланс</h2>
-<div class="grid">
-<div class="stat"><div class="small">Зароблено</div><div class="value" id="financeearned">0 zł</div></div>
-<div class="stat"><div class="small">Аванси</div><div class="value" id="financeadvances">0 zł</div></div>
-<div class="stat"><div class="small">Виплати</div><div class="value" id="financepayments">0 zł</div></div>
-<div class="stat"><div class="small">Залишок</div><div class="value" id="financebalance">0 zł</div></div>
-</div>
-</div>
-<div class="card manager-only hidden">
-<h2>Внести аванс</h2>
-<label>Працівник</label><select id="advanceuser"></select>
-<label>Сума, zł</label><input id="advanceamount" type="number" min="0.01" step="0.01">
-<label>Дата</label><input id="advancedate" type="date">
-<input id="advancenote" placeholder="Примітка">
-<button id="addadvance">Зберегти аванс</button><p id="advancemsg" class="message"></p>
-</div>
-<div class="card manager-only hidden">
-<h2>Виплатити зарплату</h2>
-<label>Працівник</label><select id="paymentuser"></select>
-<label>Сума, zł</label><input id="paymentamount" type="number" min="0.01" step="0.01">
-<label>Дата виплати</label><input id="paymentdate" type="date">
-<div class="grid"><input id="periodstart" type="date"><input id="periodend" type="date"></div>
-<input id="paymentnote" placeholder="Примітка">
-<button id="addpayment">Зберегти виплату</button><p id="paymentmsg" class="message"></p>
-</div>
-<div class="card"><h2>Аванси</h2><div id="advancelist">Завантаження...</div></div>
-<div class="card"><h2>Виплати</h2><div id="paymentlist">Завантаження...</div></div>
-</section>
-
-<section id="page-history" class="page hidden">
-<div class="card">
-<h2>Спільна історія робіт</h2>
-<input id="historysearch" placeholder="Пошук за працівником, роботою або датою">
-<div id="history">Завантаження...</div>
-</div>
-</section>
-
-<section id="page-stats" class="page hidden">
-<div class="card"><h2>Статистика працівників</h2><div id="workers">Завантаження...</div></div>
-<div class="card">
-<h2>Статистика команди</h2>
-<div class="grid">
-<div class="stat"><div class="small">Площа</div><div class="value" id="statsarea">0 м²</div></div>
-<div class="stat"><div class="small">Заробіток</div><div class="value" id="statsearn">0 zł</div></div>
-<div class="stat"><div class="small">Години</div><div class="value" id="statshours">0 год.</div></div>
-<div class="stat"><div class="small">Кількість записів робіт</div><div class="value" id="statscount">0</div></div>
-<div class="stat"><div class="small">Активні працівники</div><div class="value" id="statsworkers">0</div></div>
-</div>
-</div>
-</section>
-
-<section id="page-reports" class="page hidden">
-<div class="card">
-<h2>PDF-звіти</h2>
-<p class="small">Оберіть період та працівника. У вікні друку виберіть «Зберегти як PDF».</p>
-<label>Початок періоду</label><input id="reportstart" type="date">
-<label>Кінець періоду</label><input id="reportend" type="date">
-<label>Працівник</label><select id="reportuser"><option value="">Уся команда</option></select>
-<button id="makereport">Сформувати PDF-звіт</button>
-</div>
-</section>
-</section>
-</main>
-
-<script>
-const SUPABASE_URL="https://xaxdqetgefejgkmzgauz.supabase.co";
-const KEY="sb_publishable_fXQxJDmaatPBxPxd_8iM5w_GplDH7gY";
-const db=window.supabase.createClient(SUPABASE_URL,KEY);
-
-let user=null,profile=null,entries=[],profiles=[],objects=[],advances=[],payments=[],dailyHours=[];
-const $=id=>document.getElementById(id);
-const money=n=>Number(n||0).toFixed(2);
-const safe=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const today=()=>new Date().toLocaleDateString("en-CA");
-const isManager=()=>profile?.role==="manager";
-const sum=(arr,fn)=>arr.reduce((s,x)=>s+fn(x),0);
-
-function showAuth(){
-$("auth").classList.remove("hidden");$("app").classList.add("hidden");$("recovery").classList.add("hidden");
-}
-function showRecovery(){
-$("auth").classList.add("hidden");$("app").classList.add("hidden");$("recovery").classList.remove("hidden");
-}
-function page(name){
-document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));
-$("page-"+name).classList.remove("hidden");
-document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));
-}
-document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>page(b.dataset.page));
-
-/* КАЛЬКУЛЯТОР ІЗОЛЯЦІЇ ТРУБ */
-function calculateInsulation(){
-const d=Number($("insDiameter").value);
-const t=Number($("insThickness").value);
-const length=Number($("insLength").value||0);
-const qty=Number($("insQuantity").value||1);
-
-if(!d||d<=0||!Number.isInteger(qty)||qty<1||length<0){
-$("insWidth").textContent="0 мм";
-$("insTotalLength").textContent="0 м";
-$("insArea").textContent="0 м²";
-$("insMessage").textContent="Введіть правильний діаметр, довжину та кількість труб.";
-return;
+function canEditRecord(row){
+    return isManager() || row.user_id === user?.id;
 }
 
-const width=Math.PI*(d+2*t);
-const totalLength=length*qty;
-const area=(width/1000)*totalLength;
+function recordButtons(type,row){
+    if(!canEditRecord(row)) return "";
 
-$("insWidth").textContent=Math.ceil(width)+" мм";
-$("insTotalLength").textContent=money(totalLength)+" м";
-$("insArea").textContent=money(area)+" м²";
-$("insMessage").textContent="Розрахунок виконано без нахлесту — стик у стик.";
+    return `
+        <div class="grid no-print">
+            <button class="gray" onclick="editRecord('${type}','${row.id}')">
+                ✏️ Редагувати
+            </button>
+            <button class="red" onclick="removeRecord('${type}','${row.id}')">
+                🗑 Видалити
+            </button>
+        </div>
+    `;
 }
 
-$("insCalculate").onclick=calculateInsulation;
-["insDiameter","insThickness","insLength","insQuantity"].forEach(id=>{
-$(id).addEventListener("input",calculateInsulation);
-$(id).addEventListener("change",calculateInsulation);
-});
-$("insClear").onclick=()=>{
-$("insDiameter").value="";
-$("insThickness").value="50";
-$("insLength").value="";
-$("insQuantity").value="1";
-calculateInsulation();
+function askValue(label,value){
+    const result=prompt(label,value ?? "");
+    if(result===null) return null;
+    return result.trim();
+}
+
+function validNumber(value,label,allowZero=true){
+    const n=Number(value);
+    if(!Number.isFinite(n) || n<0 || (!allowZero && n===0)){
+        alert("Неправильне значення: "+label);
+        return null;
+    }
+    return n;
+}
+
+window.editRecord=async function(type,id){
+    const tables={
+        work:"work_entries",
+        hours:"daily_hours",
+        advance:"advances",
+        payment:"salary_payments"
+    };
+
+    const table=tables[type];
+    if(!table) return;
+
+    const collection={
+        work:entries,
+        hours:dailyHours,
+        advance:advances,
+        payment:payments
+    }[type];
+
+    const row=collection.find(x=>x.id===id);
+    if(!row || !canEditRecord(row)){
+        alert("У вас немає прав для редагування цього запису.");
+        return;
+    }
+
+    let changes={};
+
+    if(type==="work"){
+        const date=askValue("Дата роботи (РРРР-ММ-ДД)",row.work_date);
+        if(date===null)return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){
+            alert("Неправильний формат дати.");
+            return;
+        }
+
+        const description=askValue("Опис / примітка",row.description||"");
+        if(description===null)return;
+
+        changes.work_date=date;
+        changes.description=description;
+
+        if(row.kind==="custom"){
+            const name=askValue("Назва роботи",row.custom_work_name||"");
+            if(name===null)return;
+
+            const quantityText=askValue("Кількість",row.quantity);
+            if(quantityText===null)return;
+            const quantity=validNumber(quantityText,"кількість",false);
+            if(quantity===null)return;
+
+            const priceText=askValue("Ціна за одиницю, zł",row.unit_price);
+            if(priceText===null)return;
+            const price=validNumber(priceText,"ціна");
+            if(price===null)return;
+
+            const unit=askValue("Одиниця виміру",row.unit_label||"шт.");
+            if(unit===null)return;
+
+            changes.custom_work_name=name;
+            changes.quantity=quantity;
+            changes.unit_price=price;
+            changes.unit_label=unit;
+            changes.total_amount=Number((quantity*price).toFixed(2));
+        }else{
+            const lengthText=askValue("Довжина, м",row.length_m);
+            if(lengthText===null)return;
+            const length=validNumber(lengthText,"довжина",false);
+            if(length===null)return;
+
+            const quantityText=askValue("Кількість",row.quantity);
+            if(quantityText===null)return;
+            const quantity=validNumber(quantityText,"кількість",false);
+            if(quantity===null)return;
+
+            const rateText=askValue("Ставка, zł/м²",row.rate_snapshot);
+            if(rateText===null)return;
+            const rate=validNumber(rateText,"ставка");
+            if(rate===null)return;
+
+            let area=0;
+
+            if(row.kind==="round"){
+                const diameterText=askValue("Діаметр, мм",row.diameter_mm);
+                if(diameterText===null)return;
+                const diameter=validNumber(diameterText,"діаметр",false);
+                if(diameter===null)return;
+
+                changes.diameter_mm=diameter;
+                area=Math.PI*(diameter/1000)*length*quantity;
+            }else{
+                const aText=askValue("Сторона A, мм",row.side_a_mm);
+                if(aText===null)return;
+                const a=validNumber(aText,"сторона A",false);
+                if(a===null)return;
+
+                const bText=askValue("Сторона B, мм",row.side_b_mm);
+                if(bText===null)return;
+                const b=validNumber(bText,"сторона B",false);
+                if(b===null)return;
+
+                changes.side_a_mm=a;
+                changes.side_b_mm=b;
+                area=2*(a+b)/1000*length*quantity;
+            }
+
+            changes.length_m=length;
+            changes.quantity=quantity;
+            changes.rate_snapshot=rate;
+            changes.area_m2=Number(area.toFixed(4));
+        }
+    }
+
+    if(type==="hours"){
+        const date=askValue("Дата (РРРР-ММ-ДД)",row.work_date);
+        if(date===null)return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){
+            alert("Неправильний формат дати.");
+            return;
+        }
+
+        const hoursText=askValue("Кількість годин",row.hours);
+        if(hoursText===null)return;
+        const hours=validNumber(hoursText,"години",false);
+        if(hours===null)return;
+
+        const rateText=askValue("Ставка, zł/год.",row.hourly_rate_snapshot);
+        if(rateText===null)return;
+        const rate=validNumber(rateText,"погодинна ставка");
+        if(rate===null)return;
+
+        const note=askValue("Примітка",row.note||"");
+        if(note===null)return;
+
+        changes={
+            work_date:date,
+            hours,
+            hourly_rate_snapshot:rate,
+            note
+        };
+    }
+
+    if(type==="advance" || type==="payment"){
+        const amountText=askValue("Сума, zł",row.amount);
+        if(amountText===null)return;
+        const amount=validNumber(amountText,"сума",false);
+        if(amount===null)return;
+
+        const dateField=type==="advance"?"advance_date":"payment_date";
+        const date=askValue("Дата (РРРР-ММ-ДД)",row[dateField]);
+        if(date===null)return;
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){
+            alert("Неправильний формат дати.");
+            return;
+        }
+
+        const note=askValue("Примітка",row.note||"");
+        if(note===null)return;
+
+        changes.amount=amount;
+        changes[dateField]=date;
+        changes.note=note;
+
+        if(type==="payment"){
+            const start=askValue("Початок періоду (РРРР-ММ-ДД)",row.period_start||"");
+            if(start===null)return;
+            const end=askValue("Кінець періоду (РРРР-ММ-ДД)",row.period_end||"");
+            if(end===null)return;
+
+            changes.period_start=start||null;
+            changes.period_end=end||null;
+        }
+    }
+
+    if(!confirm("Зберегти зміни?"))return;
+
+    const {error}=await db.from(table).update(changes).eq("id",id);
+
+    if(error){
+        alert("Не вдалося зберегти зміни:\n"+error.message);
+        return;
+    }
+
+    alert("Зміни успішно збережено!");
+    await loadData();
 };
 
-function workMode(e){
-return e.work_mode||(e.kind==="custom"?"custom":"area");
-}
-function earned(e){
-if(workMode(e)==="hour")return 0;
-if(e.kind==="custom")return Number(e.total_amount||0);
-return Number(e.area_m2||0)*Number(e.rate_snapshot||0);
-}
-function hoursEarned(h){return Number(h.hours||0)*Number(h.hourly_rate_snapshot||0)}
-function person(id){return profiles.find(p=>p.id===id)?.full_name||"Працівник"}
-function workName(e){
-if(e.kind==="custom")return e.custom_work_name||"Інша робота";
-if(e.kind==="round")return "Круглий повітропровід Ø "+e.diameter_mm+" мм";
-return "Прямокутний канал "+e.side_a_mm+"×"+e.side_b_mm+" мм";
-}
-function objectName(id){return objects.find(o=>o.id===id)?.name||""}
-function financeFor(id){
-const work=sum(entries.filter(e=>e.user_id===id),earned);
-const hrs=sum(dailyHours.filter(h=>h.user_id===id),hoursEarned);
-const adv=sum(advances.filter(x=>x.user_id===id),x=>Number(x.amount));
-const paid=sum(payments.filter(x=>x.user_id===id),x=>Number(x.amount));
-return {earned:work+hrs,adv,paid,balance:work+hrs-adv-paid,hours:sum(dailyHours.filter(h=>h.user_id===id),h=>Number(h.hours||0))};
-}
+window.removeRecord=async function(type,id){
+    const tables={
+        work:"work_entries",
+        hours:"daily_hours",
+        advance:"advances",
+        payment:"salary_payments"
+    };
 
-$("kind").onchange=()=>{
-const k=$("kind").value;
-$("roundbox").classList.toggle("hidden",k!=="round");
-$("rectbox").classList.toggle("hidden",k!=="rect");
-$("custombox").classList.toggle("hidden",k!=="custom");
-$("dimensionrow").classList.toggle("hidden",k==="custom");
-$("customquantitybox").classList.toggle("hidden",k!=="custom");
-$("standardratebox").classList.toggle("hidden",k==="custom");
-calculate();
+    const table=tables[type];
+    if(!table)return;
+
+    const collection={
+        work:entries,
+        hours:dailyHours,
+        advance:advances,
+        payment:payments
+    }[type];
+
+    const row=collection.find(x=>x.id===id);
+
+    if(!row || !canEditRecord(row)){
+        alert("У вас немає прав для видалення цього запису.");
+        return;
+    }
+
+    if(!confirm("Ви впевнені, що хочете видалити цей запис?"))return;
+
+    const {error}=await db.from(table).delete().eq("id",id);
+
+    if(error){
+        alert("Не вдалося видалити:\n"+error.message);
+        return;
+    }
+
+    alert("Запис видалено.");
+    await loadData();
 };
 
-function calculate(){
-const k=$("kind").value;
-let area=0,total=0,valid=false;
-const hourly=profile?.pay_mode==="hour";
-if(k==="custom"){
-const qty=Number($("customquantity").value),price=Number($("customprice").value);
-valid=$("customname").value.trim().length>0&&qty>0&&price>=0&&$("customprice").value!=="";
-total=qty*price;
-}else{
-const length=Number($("length").value),qty=Number($("quantity").value);
-const rate=Number($("jobrate").value||profile?.rate_per_m2||0);
-if(k==="round"){
-area=Math.PI*(Number($("diameter").value)/1000)*length*qty;
-valid=length>0&&qty>0&&Number($("diameter").value)>0&&rate>=0;
-}else{
-area=2*(Number($("sideA").value)+Number($("sideB").value))/1000*length*qty;
-valid=length>0&&qty>0&&Number($("sideA").value)>0&&Number($("sideB").value)>0&&rate>=0;
-}
-total=area*rate;
-}
-$("area").textContent=money(area)+" м²";
-$("earn").textContent=hourly?"0.00 zł (облік роботи)":money(total)+" zł";
-$("workpayhint").textContent=hourly?"Ви працюєте за години. Зарплата за цю роботу не нараховується. Внесіть години після завершення дня.":"Заробіток за цю роботу рахується за площею.";
-return {area,total,valid};
-}
-["diameter","sideA","sideB","length","quantity","jobrate","customname","customquantity","customprice"].forEach(id=>$(id).addEventListener("input",calculate));
 
-$("login").onclick=async()=>{
-$("authmsg").textContent="Виконується вхід...";
-const {error}=await db.auth.signInWithPassword({email:$("email").value.trim(),password:$("password").value});
-$("authmsg").textContent=error?error.message:"Вхід виконано";
+/* ОНОВЛЕННЯ ВІДОБРАЖЕННЯ */
+
+const originalRender=render;
+
+render=function(){
+    originalRender();
+
+    if(!user)return;
+
+    // Роботи
+    $("history").innerHTML=entries.map(e=>{
+        const custom=e.kind==="custom";
+        const result=custom
+            ?`Кількість: ${e.quantity} ${safe(e.unit_label||"шт.")}<br>
+              Ціна: ${money(e.unit_price)} zł`
+            :`Довжина: ${e.length_m} м · Кількість: ${e.quantity}<br>
+              Площа: ${money(e.area_m2)} м²<br>
+              Ставка: ${money(e.rate_snapshot)} zł/м²`;
+
+        const hourly=workMode(e)==="hour";
+
+        return `<div class="entry">
+            <strong>${safe(person(e.user_id))}</strong> · ${safe(e.work_date)}
+            <br>${safe(workName(e))}
+            ${objectName(e.object_id)?"<br>Об'єкт: "+safe(objectName(e.object_id)):""}
+            <br>${result}
+            <br><span class="badge">${hourly?"Облік роботи · погодинна оплата":"Оплата за м²"}</span>
+            <br><strong>Заробіток: ${money(earned(e))} zł</strong>
+            ${e.description?"<br>Примітка: "+safe(e.description):""}
+            ${recordButtons("work",e)}
+        </div>`;
+    }).join("")||"Записів поки немає";
+
+    // Пошук в історії
+    const q=$("historysearch").value.trim().toLowerCase();
+    if(q){
+        document.querySelectorAll("#history .entry").forEach(el=>{
+            el.classList.toggle("hidden",!el.textContent.toLowerCase().includes(q));
+        });
+    }
+
+    // Години
+    const visibleHours=dailyHours.filter(h=>isManager()||h.user_id===user.id);
+
+    $("hourslist").innerHTML=visibleHours.map(h=>`
+        <div class="entry">
+            <strong>${safe(person(h.user_id))}</strong> · ${safe(h.work_date)}
+            <br>${money(h.hours)} год. × ${money(h.hourly_rate_snapshot)} zł
+            <br>Заробіток: <strong>${money(hoursEarned(h))} zł</strong>
+            ${h.note?"<br>"+safe(h.note):""}
+            ${recordButtons("hours",h)}
+        </div>
+    `).join("")||"Записів годин поки немає";
+
+    // Аванси
+    const visibleAdv=advances.filter(x=>isManager()||x.user_id===user.id);
+
+    $("advancelist").innerHTML=visibleAdv.map(x=>`
+        <div class="entry">
+            <strong>${safe(person(x.user_id))}</strong> · ${safe(x.advance_date)}
+            <br>${money(x.amount)} zł
+            ${x.note?"<br>"+safe(x.note):""}
+            ${recordButtons("advance",x)}
+        </div>
+    `).join("")||"Авансів поки немає";
+
+    // Виплати
+    const visiblePay=payments.filter(x=>isManager()||x.user_id===user.id);
+
+    $("paymentlist").innerHTML=visiblePay.map(x=>`
+        <div class="entry">
+            <strong>${safe(person(x.user_id))}</strong> · ${safe(x.payment_date)}
+            <br>${money(x.amount)} zł
+            ${x.period_start&&x.period_end
+                ?"<br>Період: "+safe(x.period_start)+" — "+safe(x.period_end):""}
+            ${x.note?"<br>"+safe(x.note):""}
+            ${recordButtons("payment",x)}
+        </div>
+    `).join("")||"Виплат поки немає";
 };
-$("register").onclick=async()=>{
-$("namebox").classList.remove("hidden");
-if(!$("fullname").value.trim()){$("authmsg").textContent="Введіть ім'я та натисніть реєстрацію ще раз.";return;}
-const {error}=await db.auth.signUp({email:$("email").value.trim(),password:$("password").value,options:{data:{full_name:$("fullname").value.trim()}}});
-$("authmsg").textContent=error?error.message:"Реєстрація виконана. Перевірте пошту, якщо підтвердження увімкнене.";
-};
-$("forgot").onclick=async()=>{
-const email=$("email").value.trim();
-if(!email){$("authmsg").textContent="Введіть електронну пошту.";return;}
-const {error}=await db.auth.resetPasswordForEmail(email,{redirectTo:"https://a27191051-commits.github.io/ventora-team/"});
-$("authmsg").textContent=error?error.message:"Перевірте пошту для відновлення пароля.";
-};
-$("savepassword").onclick=async()=>{
-const a=$("newpassword").value,b=$("repeatpassword").value;
-if(a.length<6){$("recoverymsg").textContent="Мінімум 6 символів.";return;}
-if(a!==b){$("recoverymsg").textContent="Паролі не збігаються.";return;}
-const {error}=await db.auth.updateUser({password:a});
-if(error){$("recoverymsg").textContent=error.message;return;}
-$("recoverymsg").textContent="Пароль змінено.";
-$("newpassword").value="";$("repeatpassword").value="";
-};
-$("logout").onclick=async()=>{await db.auth.signOut()};
-
-$("saveRate").onclick=async()=>{
-const rate=Number($("myrate").value),hr=Number($("myhourrate").value);
-if(!Number.isFinite(rate)||rate<0||!Number.isFinite(hr)||hr<0){alert("Перевірте обидві ставки.");return;}
-const mode=$("paymode").value;
-const {error}=await db.from("profiles").update({rate_per_m2:rate,rate_per_hour:hr,pay_mode:mode}).eq("id",user.id);
-if(error){alert("Не вдалося зберегти: "+error.message);return;}
-profile.rate_per_m2=rate;profile.rate_per_hour=hr;profile.pay_mode=mode;
-$("jobrate").value=rate;
-calculate();render();
-alert("Налаштування оплати збережено.");
-};
-
-$("calculate").onclick=()=>{if(!calculate().valid)alert("Перевірте заповнені поля.");};
-
-$("add").onclick=async()=>{
-const r=calculate();
-if(!r.valid){alert("Заповніть правильно всі поля.");return;}
-const k=$("kind").value;
-const hourly=profile.pay_mode==="hour";
-const qty=k==="custom"?Number($("customquantity").value):Number($("quantity").value);
-if(k==="custom"&&!Number.isInteger(qty)){alert("Для іншої роботи кількість має бути цілим числом.");return;}
-const row={
-user_id:user.id,work_date:$("workdate").value||today(),kind:k,
-work_mode:hourly?"hour":"area",
-length_m:k==="custom"?null:Number($("length").value),
-quantity:qty,area_m2:Number(r.area.toFixed(4)),
-rate_snapshot:k==="custom"?0:Number($("jobrate").value||profile.rate_per_m2),
-description:$("description").value.trim(),
-diameter_mm:k==="round"?Number($("diameter").value):null,
-side_a_mm:k==="rect"?Number($("sideA").value):null,
-side_b_mm:k==="rect"?Number($("sideB").value):null,
-object_id:$("workobject").value||null,
-custom_work_name:k==="custom"?$("customname").value.trim():null,
-unit_label:k==="custom"?($("unitlabel").value==="інше"?$("customunit").value.trim():$("unitlabel").value):"м²",
-unit_price:k==="custom"?Number($("customprice").value):null,
-total_amount:k==="custom"?Number(r.total.toFixed(2)):null
-};
-if(k==="custom"&&!row.unit_label){alert("Введіть одиницю виміру.");return;}
-const {error}=await db.from("work_entries").insert(row);
-if(error){alert(error.message);return;}
-$("workmsg").textContent="Роботу додано!";
-$("description").value="";$("customname").value="";$("customprice").value="";
-await loadData();
-};
-
-function updateHoursPreview(){
-const hours=Number($("hoursamount").value||0);
-const rate=Number(profile?.rate_per_hour||0);
-$("hoursrateview").textContent=money(rate)+" zł/год.";
-$("hoursearnview").textContent=money(hours*rate)+" zł";
-}
-$("hoursamount").addEventListener("input",updateHoursPreview);
-
-$("savehours").onclick=async()=>{
-const date=$("hoursdate").value||today();
-const hours=Number($("hoursamount").value);
-const rate=Number(profile.rate_per_hour||0);
-if(!hours||hours<=0){$("hoursmsg").textContent="Введіть правильну кількість годин.";return;}
-if(rate<0){$("hoursmsg").textContent="Перевірте погодинну ставку.";return;}
-const existing=dailyHours.find(h=>h.user_id===user.id&&h.work_date===date);
-if(existing){
-if(!confirm("За цю дату вже є запис. Замінити його?"))return;
-const {error}=await db.from("daily_hours").update({hours,hourly_rate_snapshot:rate,note:$("hoursnote").value.trim()}).eq("id",existing.id);
-if(error){$("hoursmsg").textContent=error.message;return;}
-}else{
-const {error}=await db.from("daily_hours").insert({user_id:user.id,work_date:date,hours,hourly_rate_snapshot:rate,note:$("hoursnote").value.trim()});
-if(error){$("hoursmsg").textContent=error.message;return;}
-}
-$("hoursmsg").textContent="Години збережено. Заробіток: "+money(hours*rate)+" zł";
-$("hoursamount").value="";$("hoursnote").value="";
-await loadData();
-};
-
-$("addobject").onclick=async()=>{
-const name=$("objectname").value.trim();
-if(!name){$("objectmsg").textContent="Введіть назву об'єкта.";return;}
-const {error}=await db.from("objects").insert({name,address:$("objectaddress").value.trim(),description:$("objectdescription").value.trim(),created_by:user.id});
-$("objectmsg").textContent=error?error.message:"Об'єкт створено.";
-if(!error){$("objectname").value="";$("objectaddress").value="";$("objectdescription").value="";await loadData();}
-};
-
-$("addadvance").onclick=async()=>{
-const amount=Number($("advanceamount").value);
-if(!isManager()||!$("advanceuser").value||amount<=0){alert("Перевірте працівника та суму.");return;}
-const {error}=await db.from("advances").insert({user_id:$("advanceuser").value,amount,advance_date:$("advancedate").value||today(),note:$("advancenote").value.trim(),created_by:user.id});
-$("advancemsg").textContent=error?error.message:"Аванс збережено.";
-if(!error){$("advanceamount").value="";$("advancenote").value="";await loadData();}
-};
-$("addpayment").onclick=async()=>{
-const amount=Number($("paymentamount").value);
-if(!isManager()||!$("paymentuser").value||amount<=0){alert("Перевірте працівника та суму.");return;}
-const {error}=await db.from("salary_payments").insert({user_id:$("paymentuser").value,amount,payment_date:$("paymentdate").value||today(),period_start:$("periodstart").value||null,period_end:$("periodend").value||null,note:$("paymentnote").value.trim(),created_by:user.id});
-$("paymentmsg").textContent=error?error.message:"Виплату збережено.";
-if(!error){$("paymentamount").value="";$("paymentnote").value="";await loadData();}
-};
-
-async function loadData(){
-const [p,w,o,a,s,h]=await Promise.all([
-db.from("profiles").select("id,full_name,role,rate_per_m2,rate_per_hour,pay_mode,is_active"),
-db.from("work_entries").select("*").order("created_at",{ascending:false}),
-db.from("objects").select("*").order("created_at",{ascending:false}),
-db.from("advances").select("*").order("advance_date",{ascending:false}),
-db.from("salary_payments").select("*").order("payment_date",{ascending:false}),
-db.from("daily_hours").select("*").order("work_date",{ascending:false})
-]);
-const errors=[p.error,w.error,o.error,a.error,s.error,h.error].filter(Boolean);
-if(errors.length){$("history").textContent="Помилка завантаження: "+errors.map(x=>x.message).join("; ");return;}
-profiles=p.data||[];entries=w.data||[];objects=o.data||[];
-advances=a.data||[];payments=s.data||[];dailyHours=h.data||[];
-render();
-}
-
-function render(){
-if(!user)return;
-const mine=financeFor(user.id);
-$("myearned").textContent=money(mine.earned)+" zł";
-$("mybalance").textContent=money(mine.balance)+" zł";
-$("myadvances").textContent=money(mine.adv)+" zł";
-$("mypayments").textContent=money(mine.paid)+" zł";
-$("myhours").textContent=money(mine.hours)+" год.";
-$("myarea").textContent=money(sum(entries.filter(e=>e.user_id===user.id),e=>Number(e.area_m2||0)))+" м²";
-$("financeearned").textContent=money(mine.earned)+" zł";
-$("financeadvances").textContent=money(mine.adv)+" zł";
-$("financepayments").textContent=money(mine.paid)+" zł";
-$("financebalance").textContent=money(mine.balance)+" zł";
-
-const totalA=sum(entries,e=>Number(e.area_m2||0));
-const totalE=sum(entries,earned)+sum(dailyHours,hoursEarned);
-const totalH=sum(dailyHours,h=>Number(h.hours||0));
-$("totalarea").textContent=money(totalA)+" м²";
-$("totalearn").textContent=money(totalE)+" zł";
-$("totalhours").textContent=money(totalH)+" год.";
-$("statsarea").textContent=money(totalA)+" м²";
-$("statsearn").textContent=money(totalE)+" zł";
-$("statshours").textContent=money(totalH)+" год.";
-$("statscount").textContent=entries.length;
-const active=profiles.filter(p=>p.is_active);
-$("statsworkers").textContent=active.length;
-
-const options=active.map(p=>`<option value="${p.id}">${safe(p.full_name||"Працівник")}</option>`).join("");
-$("advanceuser").innerHTML=options;$("paymentuser").innerHTML=options;
-$("reportuser").innerHTML='<option value="">Уся команда</option>'+options;
-$("workobject").innerHTML='<option value="">Без об\'єкта</option>'+objects.filter(o=>o.status==="active").map(o=>`<option value="${o.id}">${safe(o.name)}</option>`).join("");
-
-$("objectlist").innerHTML=objects.map(o=>`<div class="entry"><strong>${safe(o.name)}</strong>${o.address?"<br>"+safe(o.address):""}${o.description?"<br>"+safe(o.description):""}<br><span class="badge">${safe(o.status)}</span></div>`).join("")||"Об'єктів поки немає";
-
-$("workers").innerHTML=active.map(p=>{
-const f=financeFor(p.id);
-const pa=entries.filter(e=>e.user_id===p.id);
-const area=sum(pa,e=>Number(e.area_m2||0));
-const mode=p.pay_mode==="hour"?"Погодинна оплата":"Оплата за м²";
-return `<div class="entry"><strong>${safe(p.full_name||"Працівник")}</strong>
-<br>Спосіб оплати: ${mode}
-<br>Ставка: ${money(p.rate_per_m2)} zł/м² · ${money(p.rate_per_hour)} zł/год.
-<br>Робіт: ${pa.length} · Площа: ${money(area)} м²
-<br>Годин: ${money(f.hours)}
-<br>Зароблено: <strong>${money(f.earned)} zł</strong>
-<br>Аванси: ${money(f.adv)} zł · Виплачено: ${money(f.paid)} zł
-<br>Залишок: <strong>${money(f.balance)} zł</strong></div>`;
-}).join("")||"Працівників немає";
-
-$("history").innerHTML=entries.map(e=>{
-const custom=e.kind==="custom";
-const result=custom?`Кількість: ${e.quantity} ${safe(e.unit_label||"шт.")}<br>Ціна: ${money(e.unit_price)} zł`:
-`Довжина: ${e.length_m} м · Кількість: ${e.quantity}<br>Площа: ${money(e.area_m2)} м²<br>Ставка: ${money(e.rate_snapshot)} zł/м²`;
-const hourly=workMode(e)==="hour";
-return `<div class="entry"><strong>${safe(person(e.user_id))}</strong> · ${safe(e.work_date)}
-<br>${safe(workName(e))}
-${objectName(e.object_id)?"<br>Об'єкт: "+safe(objectName(e.object_id)):""}
-<br>${result}
-<br><span class="badge">${hourly?"Облік роботи · погодинна оплата":"Оплата за м²"}</span>
-<br><strong>Заробіток за цей запис: ${money(earned(e))} zł</strong>
-${e.description?"<br>Примітка: "+safe(e.description):""}
-${isManager()?`<button class="red no-print" onclick="deleteEntry('${e.id}')">Видалити запис</button>`:""}
-</div>`;
-}).join("")||"Записів поки немає";
-
-$("recent").innerHTML=entries.slice(0,5).map(e=>`<div class="entry"><strong>${safe(person(e.user_id))}</strong> · ${safe(e.work_date)}<br>${safe(workName(e))} · ${money(earned(e))} zł</div>`).join("")||"Робіт поки немає";
-
-const mineHours=dailyHours.filter(h=>h.user_id===user.id);
-$("hourslist").innerHTML=mineHours.map(h=>`<div class="entry"><strong>${safe(h.work_date)}</strong><br>${money(h.hours)} год. × ${money(h.hourly_rate_snapshot)} zł<br>Заробіток: <strong>${money(hoursEarned(h))} zł</strong>${h.note?"<br>"+safe(h.note):""}</div>`).join("")||"Записів годин поки немає";
-
-const visibleAdv=advances.filter(x=>isManager()||x.user_id===user.id);
-$("advancelist").innerHTML=visibleAdv.map(x=>`<div class="entry"><strong>${safe(person(x.user_id))}</strong> · ${safe(x.advance_date)}<br>${money(x.amount)} zł ${x.note?"· "+safe(x.note):""}</div>`).join("")||"Авансів поки немає";
-const visiblePay=payments.filter(x=>isManager()||x.user_id===user.id);
-$("paymentlist").innerHTML=visiblePay.map(x=>`<div class="entry"><strong>${safe(person(x.user_id))}</strong> · ${safe(x.payment_date)}<br>${money(x.amount)} zł ${x.period_start&&x.period_end?"<br>Період: "+safe(x.period_start)+" — "+safe(x.period_end):""}${x.note?"<br>"+safe(x.note):""}</div>`).join("")||"Виплат поки немає";
-
-const q=$("historysearch").value.trim().toLowerCase();
-if(q)document.querySelectorAll("#history .entry").forEach(el=>el.classList.toggle("hidden",!el.textContent.toLowerCase().includes(q)));
-}
-
-window.deleteEntry=async id=>{
-if(!isManager())return alert("Видаляти записи може тільки керівник.");
-if(!confirm("Видалити цей запис для всієї команди?"))return;
-const {error}=await db.from("work_entries").delete().eq("id",id);
-if(error){alert(error.message);return;}await loadData();
-};
-
-$("historysearch").addEventListener("input",render);
-
-$("makereport").onclick=()=>{
-const start=$("reportstart").value,end=$("reportend").value,selected=$("reportuser").value;
-const list=entries.filter(e=>(!start||e.work_date>=start)&&(!end||e.work_date<=end)&&(!selected||e.user_id===selected));
-const hrs=dailyHours.filter(h=>(!start||h.work_date>=start)&&(!end||h.work_date<=end)&&(!selected||h.user_id===selected));
-const total=sum(list,earned)+sum(hrs,hoursEarned);
-const area=sum(list,e=>Number(e.area_m2||0));
-const hourTotal=sum(hrs,h=>Number(h.hours||0));
-const rows=list.map(e=>`<tr><td>${safe(e.work_date)}</td><td>${safe(person(e.user_id))}</td><td>${safe(workName(e))}</td><td>${safe(objectName(e.object_id))}</td><td>${workMode(e)==="hour"?"Облік роботи":"За м²"}</td><td>${money(earned(e))} zł</td></tr>`).join("");
-const hourRows=hrs.map(h=>`<tr><td>${safe(h.work_date)}</td><td>${safe(person(h.user_id))}</td><td>Відпрацьовані години</td><td>${money(h.hours)} год.</td><td>${money(h.hourly_rate_snapshot)} zł/год.</td><td>${money(hoursEarned(h))} zł</td></tr>`).join("");
-const title=selected?person(selected):"Уся команда";
-const win=window.open("","_blank");
-if(!win){alert("Дозвольте відкривати спливаючі вікна для PDF-звіту.");return;}
-win.document.write(`<!DOCTYPE html><html lang="uk"><head><meta charset="UTF-8"><title>VENTORA TEAM — звіт</title>
-<style>body{font-family:Arial;padding:25px;color:#172235}h1{color:#176eb6}table{width:100%;border-collapse:collapse;margin-top:20px}td,th{border:1px solid #bbb;padding:8px;text-align:left;font-size:12px}th{background:#e8eef5}.total{font-size:18px;margin-top:20px}</style>
-</head><body><h1>VENTORA TEAM</h1><h2>Звіт: ${safe(title)}</h2>
-<p>Період: ${safe(start||"від початку")} — ${safe(end||"сьогодні")}</p>
-<h3>Виконані роботи</h3><table><thead><tr><th>Дата</th><th>Працівник</th><th>Робота</th><th>Об'єкт</th><th>Спосіб</th><th>Заробіток</th></tr></thead><tbody>${rows}</tbody></table>
-<h3>Облік годин</h3><table><thead><tr><th>Дата</th><th>Працівник</th><th>Тип</th><th>Години</th><th>Ставка</th><th>Заробіток</th></tr></thead><tbody>${hourRows}</tbody></table>
-<div class="total">Площа: ${money(area)} м²</div><div class="total">Години: ${money(hourTotal)}</div><div class="total">Загальний заробіток: ${money(total)} zł</div>
-<script>window.onload=()=>window.print();<\/script></body></html>`);
-win.document.close();
-};
-
-async function start(session){
-user=session?.user||null;
-if(!user){showAuth();return;}
-$("auth").classList.add("hidden");$("recovery").classList.add("hidden");$("app").classList.remove("hidden");
-const {data,error}=await db.from("profiles").select("*").eq("id",user.id).single();
-if(error){alert("Помилка профілю: "+error.message);return;}
-profile=data;
-if(!profile.is_active){await db.auth.signOut();alert("Ваш акаунт неактивний");return;}
-$("workername").textContent=profile.full_name||user.email;
-$("rolelabel").textContent=isManager()?"Керівник":"Працівник";
-$("myrate").value=profile.rate_per_m2??35;
-$("myhourrate").value=profile.rate_per_hour??0;
-$("paymode").value=profile.pay_mode||"area";
-$("jobrate").value=profile.rate_per_m2??35;
-$("workdate").value=today();$("hoursdate").value=today();
-$("hoursrateview").textContent=money(profile.rate_per_hour)+" zł/год.";
-$("advancedate").value=today();$("paymentdate").value=today();$("reportend").value=today();
-document.querySelectorAll(".manager-only").forEach(el=>el.classList.toggle("hidden",!isManager()));
-updateHoursPreview();
-await loadData();page("home");
-}
-
-db.auth.onAuthStateChange((event,session)=>{
-if(event==="PASSWORD_RECOVERY"){showRecovery();return;}
-setTimeout(()=>start(session),0);
-});
-</script>
-</body>
-</html>
