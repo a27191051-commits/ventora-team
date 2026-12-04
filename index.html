@@ -100,6 +100,7 @@ header,.nav,#auth,#logout,.no-print,button{display:none!important}
 <div class="nav no-print">
 <button class="active" data-page="home">Головна</button>
 <button data-page="work">Додати роботу</button>
+<button data-page="insulation">Ізоляція труб</button>
 <button data-page="hours">Облік годин</button>
 <button data-page="objects">Об'єкти</button>
 <button data-page="finance">Фінанси</button>
@@ -186,6 +187,49 @@ header,.nav,#auth,#logout,.no-print,button{display:none!important}
 <button id="calculate">Порахувати</button>
 <button id="add">Додати роботу</button>
 <p id="workmsg" class="message"></p>
+</div>
+</section>
+
+<!-- НОВА ВКЛАДКА: ІЗОЛЯЦІЯ ТРУБ -->
+<section id="page-insulation" class="page hidden">
+<div class="card">
+<h2>Калькулятор ізоляції труб</h2>
+<p class="small">Розрахунок ширини мінеральної вати для обгортання труби стик у стик, без нахлесту.</p>
+
+<label>Діаметр труби, мм</label>
+<input id="insDiameter" type="number" min="1" step="1" placeholder="Наприклад: 200">
+
+<label>Товщина мінеральної вати</label>
+<select id="insThickness">
+<option value="20">20 мм</option>
+<option value="30">30 мм</option>
+<option value="40">40 мм</option>
+<option value="50" selected>50 мм</option>
+<option value="60">60 мм</option>
+<option value="80">80 мм</option>
+<option value="100">100 мм</option>
+</select>
+
+<label>Довжина труби, м</label>
+<input id="insLength" type="number" min="0" step="0.01" placeholder="Наприклад: 3">
+
+<label>Кількість труб</label>
+<input id="insQuantity" type="number" min="1" step="1" value="1">
+
+<div class="stat">
+<div class="small">Ширина відрізу вати</div>
+<div class="value" id="insWidth">0 мм</div>
+
+<div class="small">Загальна довжина відрізів</div>
+<div class="value" id="insTotalLength">0 м</div>
+
+<div class="small">Загальна площа вати</div>
+<div class="value" id="insArea">0 м²</div>
+</div>
+
+<button id="insCalculate">Порахувати</button>
+<button id="insClear" class="gray">Очистити</button>
+<p id="insMessage" class="message"></p>
 </div>
 </section>
 
@@ -317,6 +361,44 @@ $("page-"+name).classList.remove("hidden");
 document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===name));
 }
 document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>page(b.dataset.page));
+
+/* КАЛЬКУЛЯТОР ІЗОЛЯЦІЇ ТРУБ */
+function calculateInsulation(){
+const d=Number($("insDiameter").value);
+const t=Number($("insThickness").value);
+const length=Number($("insLength").value||0);
+const qty=Number($("insQuantity").value||1);
+
+if(!d||d<=0||!Number.isInteger(qty)||qty<1||length<0){
+$("insWidth").textContent="0 мм";
+$("insTotalLength").textContent="0 м";
+$("insArea").textContent="0 м²";
+$("insMessage").textContent="Введіть правильний діаметр, довжину та кількість труб.";
+return;
+}
+
+const width=Math.PI*(d+2*t);
+const totalLength=length*qty;
+const area=(width/1000)*totalLength;
+
+$("insWidth").textContent=Math.ceil(width)+" мм";
+$("insTotalLength").textContent=money(totalLength)+" м";
+$("insArea").textContent=money(area)+" м²";
+$("insMessage").textContent="Розрахунок виконано без нахлесту — стик у стик.";
+}
+
+$("insCalculate").onclick=calculateInsulation;
+["insDiameter","insThickness","insLength","insQuantity"].forEach(id=>{
+$(id).addEventListener("input",calculateInsulation);
+$(id).addEventListener("change",calculateInsulation);
+});
+$("insClear").onclick=()=>{
+$("insDiameter").value="";
+$("insThickness").value="50";
+$("insLength").value="";
+$("insQuantity").value="1";
+calculateInsulation();
+};
 
 function workMode(e){
 return e.work_mode||(e.kind==="custom"?"custom":"area");
